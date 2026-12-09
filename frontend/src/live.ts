@@ -8,7 +8,7 @@ type FetchError = Error & { status?: number }
  * one restaurant's traffic makes a few requests per screen too much.
  * `key` resets the data when the thing being watched changes (another table, say).
  */
-export function useLiveData<T>(fetcher: () => Promise<T>, key = '', everyMs = 3000) {
+export function useLiveData<T>(fetcher: () => Promise<T>, key = '', everyMs = 4000) {
   const [data, setData] = useState<T | null>(null)
   const [error, setError] = useState<FetchError | null>(null)
   const [online, setOnline] = useState(true)
@@ -49,5 +49,13 @@ export function useLiveData<T>(fetcher: () => Promise<T>, key = '', everyMs = 30
     }
   }, [reload, key, everyMs])
 
-  return { data, error, online, reload }
+  /** Show a result we already have (an action's response) without waiting for the next refresh. */
+  const update = useCallback((next: T) => {
+    seq.current += 1
+    setData(next)
+    setError(null)
+    setOnline(true)
+  }, [])
+
+  return { data, error, online, reload, update }
 }

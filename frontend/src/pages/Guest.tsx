@@ -175,17 +175,17 @@ function GuestApp({ slug, token, onLeave }: { slug: string; token: string; onLea
     setBusy(true)
     setCartError(null)
     try {
-      await api.order(
+      const next = await api.order(
         token,
         name,
         lines.map((l) => ({ menu_item_id: l.item.id, qty: l.qty, note: l.note.trim() || undefined })),
       )
+      session.update(next)
       localStorage.setItem('tukule.nick', name)
       setCart({})
       setSheet(null)
       setTab('table')
       flash('Order sent! A waiter will confirm it shortly.')
-      session.reload()
     } catch (e) {
       setCartError((e as Error).message)
       menu.reload()
@@ -196,10 +196,9 @@ function GuestApp({ slug, token, onLeave }: { slug: string; token: string; onLea
 
   const callWaiter = async (reason: Exclude<CallReason, 'bill'>) => {
     try {
-      await api.call(token, reason)
+      session.update(await api.call(token, reason))
       setSheet(null)
       flash('A waiter has been notified and is on the way.')
-      session.reload()
     } catch (e) {
       flash((e as Error).message)
     }
@@ -208,9 +207,8 @@ function GuestApp({ slug, token, onLeave }: { slug: string; token: string; onLea
   const requestBill = async () => {
     setBusy(true)
     try {
-      await api.bill(token)
+      session.update(await api.bill(token))
       flash('Bill requested. Your waiter is on the way.')
-      session.reload()
     } catch (e) {
       flash((e as Error).message)
     } finally {
@@ -220,13 +218,14 @@ function GuestApp({ slug, token, onLeave }: { slug: string; token: string; onLea
 
   // While a payment prompt is out, nudge the server to check with Safaricom if the callback is late.
   const paying = s?.payment?.status === 'pending'
+  const updateSession = session.update
   useEffect(() => {
     if (!paying) return
     const id = window.setInterval(() => {
-      api.checkPayment(token).then(() => session.reload()).catch(() => undefined)
+      api.checkPayment(token).then(updateSession).catch(() => undefined)
     }, 5000)
     return () => window.clearInterval(id)
-  }, [paying, token, session])
+  }, [paying, token, updateSession])
 
   if (!s) {
     return (
@@ -318,7 +317,7 @@ function GuestApp({ slug, token, onLeave }: { slug: string; token: string; onLea
           token={token}
           s={s}
           onClose={() => setSheet(null)}
-          onChange={() => session.reload()}
+          onChange={updateSession}
         />
       )}
 
@@ -439,6 +438,9 @@ function TableTab({ s, onBill, onPay, busy }: { s: SessionView; onBill: () => vo
         {s.mpesa_enabled && s.total > 0 && (
           <button className="primary mpesa" onClick={onPay} disabled={busy}>Pay {kes(s.total)} with M-Pesa</button>
         )}
+        {!s.mpesa_enabled && s.total > 0 && (
+          <p className="muted small">Paying from your phone isn't switched on here yet. Please pay your waiter.</p>
+        )}
         {s.payment?.status === 'review' && <div className="banner err">{s.payment.message}</div>}
         <p className="muted small">Everyone at this table shares one bill. Ordering more after asking for the bill is fine.</p>
       </section>
@@ -448,7 +450,7 @@ function TableTab({ s, onBill, onPay, busy }: { s: SessionView; onBill: () => vo
 
 function PaySheet({
   token, s, onClose, onChange,
-}: { token: string; s: SessionView; onClose: () => void; onChange: () => void }) {
+}: { token: string; s: SessionView; onClose: () => void; onChange: (next: SessionView) => void }) {
   const [phone, setPhone] = useState(() => localStorage.getItem('tukule.phone') ?? '')
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -459,9 +461,9 @@ function PaySheet({
     setBusy(true)
     setError(null)
     try {
-      await api.payMpesa(token, phone.trim())
+      const next = await api.payMpesa(token, phone.trim())
       localStorage.setItem('tukule.phone', phone.trim())
-      onChange()
+      onChange(next)
     } catch (e) {
       setError((e as Error).message)
     } finally {

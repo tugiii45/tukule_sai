@@ -1,6 +1,7 @@
 import hmac
 
 from django.db import IntegrityError, transaction
+from django.db.models import F, Sum
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework.decorators import api_view
@@ -19,6 +20,21 @@ def load_session(token):
     return get_object_or_404(
         TableSession.objects.select_related("table", "restaurant").prefetch_related("orders__items", "calls", "payments"),
         token=token,
+    )
+
+
+def light_session(token):
+    """The session without its orders: one query, for actions that only need to check its state."""
+    return get_object_or_404(TableSession.objects.select_related("table", "restaurant"), token=token)
+
+
+def bill_total(session):
+    """The bill as one database sum, instead of loading every order and item."""
+    return (
+        OrderItem.objects.filter(order__session=session)
+        .exclude(status=OrderItem.Status.CANCELLED)
+        .aggregate(total=Sum(F("price") * F("qty")))["total"]
+        or 0
     )
 
 
@@ -72,7 +88,10 @@ def serialize_session(s):
 
 @api_view(["GET"])
 def health(request):
-    return Response({"ok": True})
+    from . import mpesa
+
+    # Only the names of settings that are still blank are shown, never their values.
+    return Response({"ok": True, "mpesa": mpesa.is_configured(), "mpesa_missing": mpesa.missing_settings()})
 
 
 @api_view(["GET"])
@@ -118,7 +137,7 @@ def session_state(request, token):
 
 @api_view(["POST"])
 def place_order(request, token):
-    session = load_session(token)
+    session = light_session(token)
     if session.closed_at:
         return error("This table's bill is already closed.", 409)
     if session.payments.filter(status="pending").exists():
@@ -172,7 +191,7 @@ def open_call(session, reason):
 
 @api_view(["POST"])
 def call_waiter(request, token):
-    session = load_session(token)
+    session = light_session(token)
     if session.closed_at:
         return error("This table's bill is already closed.", 409)
     reason = request.data.get("reason", "assistance")
@@ -184,10 +203,10 @@ def call_waiter(request, token):
 
 @api_view(["POST"])
 def request_bill(request, token):
-    session = load_session(token)
+    session = light_session(token)
     if session.closed_at:
         return error("This table's bill is already closed.", 409)
-    if session_total(session) == 0:
+    if bill_total(session) == 0:
         return error("There is nothing to pay for yet.", 409)
     if not session.bill_requested_at:
         session.bill_requested_at = timezone.now()

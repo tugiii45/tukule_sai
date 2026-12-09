@@ -24,12 +24,19 @@ class MpesaError(Exception):
     """Daraja could not be reached or refused the request."""
 
 
+REQUIRED = (
+    "MPESA_CONSUMER_KEY", "MPESA_CONSUMER_SECRET", "MPESA_SHORTCODE",
+    "MPESA_PASSKEY", "MPESA_CALLBACK_BASE_URL", "MPESA_CALLBACK_SECRET",
+)
+
+
+def missing_settings():
+    """Names (never values) of the required settings that are still blank."""
+    return [k for k in REQUIRED if not getattr(settings, k, "")]
+
+
 def is_configured():
-    keys = (
-        "MPESA_CONSUMER_KEY", "MPESA_CONSUMER_SECRET", "MPESA_SHORTCODE",
-        "MPESA_PASSKEY", "MPESA_CALLBACK_BASE_URL", "MPESA_CALLBACK_SECRET",
-    )
-    return all(getattr(settings, k, "") for k in keys)
+    return not missing_settings()
 
 
 def base_url():
