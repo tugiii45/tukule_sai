@@ -129,3 +129,38 @@ class WaiterCall(models.Model):
     reason = models.CharField(max_length=20, default="assistance")
     created_at = models.DateTimeField(default=timezone.now)
     resolved_at = models.DateTimeField(null=True, blank=True)
+
+
+class Payment(models.Model):
+    """One M-Pesa STK Push attempt for a table's bill."""
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "Waiting for the customer"
+        SUCCEEDED = "succeeded", "Paid"
+        FAILED = "failed", "Failed"
+        CANCELLED = "cancelled", "Cancelled by customer"
+        REVIEW = "review", "Needs staff review"
+
+    session = models.ForeignKey(TableSession, on_delete=models.CASCADE, related_name="payments")
+    phone = models.CharField(max_length=15)
+    amount = models.PositiveIntegerField()
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING)
+    checkout_request_id = models.CharField(max_length=100, unique=True, null=True, blank=True)
+    merchant_request_id = models.CharField(max_length=100, blank=True)
+    mpesa_receipt = models.CharField(max_length=30, blank=True)
+    result_code = models.IntegerField(null=True, blank=True)
+    result_desc = models.CharField(max_length=300, blank=True)
+    note = models.CharField(max_length=300, blank=True)
+    created_at = models.DateTimeField(default=timezone.now)
+    completed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["session"], condition=Q(status="pending"), name="one_pending_payment_per_session"
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.status} KES {self.amount} ({self.mpesa_receipt or 'no receipt'})"

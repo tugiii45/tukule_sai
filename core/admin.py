@@ -24,3 +24,9 @@ class OrderItemInline(admin.TabularInline):
 class OrderAdmin(admin.ModelAdmin):
     list_display = ("id", "session", "nickname", "created_at")
     inlines = [OrderItemInline]
+
+@admin.register(models.Payment)
+class PaymentAdmin(admin.ModelAdmin):
+    list_display = ("id", "session", "phone", "amount", "status", "mpesa_receipt", "created_at")
+    list_filter = ("status",)
+    readonly_fields = ("created_at", "completed_at")

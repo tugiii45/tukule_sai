@@ -17,7 +17,7 @@ def error(message, status):
 
 def load_session(token):
     return get_object_or_404(
-        TableSession.objects.select_related("table", "restaurant").prefetch_related("orders__items", "calls"),
+        TableSession.objects.select_related("table", "restaurant").prefetch_related("orders__items", "calls", "payments"),
         token=token,
     )
 
@@ -32,6 +32,9 @@ def session_total(session):
 
 
 def serialize_session(s):
+    from . import mpesa
+    from .payments import latest_payment, serialize_payment
+
     return {
         "session_id": s.id,
         "restaurant_name": s.restaurant.name,
@@ -61,8 +64,15 @@ def serialize_session(s):
             for c in s.calls.all()
             if c.resolved_at is None
         ],
+        "mpesa_enabled": mpesa.is_configured(),
+        "payment": serialize_payment(latest_payment(s)),
         "wifi": {"name": s.restaurant.wifi_name, "password": s.restaurant.wifi_password},
     }
+
+
+@api_view(["GET"])
+def health(request):
+    return Response({"ok": True})
 
 
 @api_view(["GET"])
@@ -111,6 +121,8 @@ def place_order(request, token):
     session = load_session(token)
     if session.closed_at:
         return error("This table's bill is already closed.", 409)
+    if session.payments.filter(status="pending").exists():
+        return error("A payment is in progress. Please wait until it finishes.", 409)
 
     nickname = str(request.data.get("nickname", "")).strip()[:30]
     lines = request.data.get("items")
