@@ -217,3 +217,13 @@ MPESA_PARTY_B = os.environ.get("MPESA_PARTY_B", "")
 MPESA_CALLBACK_BASE_URL = os.environ.get("MPESA_CALLBACK_BASE_URL", "")
 # A long random string you invent; it becomes part of the callback URL.
 MPESA_CALLBACK_SECRET = os.environ.get("MPESA_CALLBACK_SECRET", "")
+
+# Print errors (with the full traceback) to the logs, even with DEBUG off.
+# Render shows this output in the service's Logs tab.
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "handlers": {"console": {"class": "logging.StreamHandler"}},
+    "root": {"handlers": ["console"], "level": "INFO"},
+    "loggers": {"django.request": {"handlers": ["console"], "level": "ERROR", "propagate": False}},
+}
