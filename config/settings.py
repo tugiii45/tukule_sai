@@ -81,6 +81,11 @@ MIDDLEWARE = [
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]
 
+from corsheaders.defaults import default_headers  # noqa: E402
+
+# The staff screens send their PIN in this header, so browsers must be told it is allowed.
+CORS_ALLOW_HEADERS = (*default_headers, "x-staff-pin")
+
 CORS_ALLOWED_ORIGINS = [o for o in os.environ.get("CORS_ORIGINS", "http://localhost:5173").split(",") if o]
 
 if not DEBUG:
