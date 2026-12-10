@@ -194,7 +194,10 @@ REST_FRAMEWORK = {
 # One shared PIN protects the staff, kitchen and bar screens for now.
 # Per-restaurant PINs and staff roles come later. Change this in production.
 # Locally the default is 1234; on Render set your own (render.yaml leaves it blank).
-STAFF_PIN = os.environ.get("STAFF_PIN", "1234")
+# There is deliberately no default in production: the old default (1234) was public in the code.
+STAFF_PIN = os.environ.get("STAFF_PIN") or ("1234" if DEBUG else "")
+if not DEBUG and not STAFF_PIN:
+    print("WARNING: STAFF_PIN is not set, so every staff screen is locked. Set it in the environment.")
 
 # Where the React app is served; used to build the QR code links.
 FRONTEND_URL = os.environ.get("FRONTEND_URL", "http://localhost:5173")

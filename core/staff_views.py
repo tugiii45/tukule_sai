@@ -8,6 +8,7 @@ import hmac
 from functools import wraps
 
 from django.conf import settings
+from django.core.cache import cache
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework.decorators import api_view
@@ -31,13 +32,36 @@ def pin_ok(pin):
     return bool(pin) and hmac.compare_digest(pin.encode(), str(settings.STAFF_PIN).encode())
 
 
+# Wrong-PIN throttle: after MAX_MISSES wrong PINs from one address, that address is locked out for
+# LOCKOUT_SECONDS, even if it then tries the right one. This stops anyone guessing a PIN.
+MAX_MISSES = 10
+LOCKOUT_SECONDS = 600
+
+
+def client_id(request):
+    """The caller's address. Behind Render's proxy the last X-Forwarded-For entry is the one the
+    proxy added itself, so (unlike the first) a guest cannot fake it."""
+    forwarded = request.META.get("HTTP_X_FORWARDED_FOR", "")
+    if forwarded:
+        return forwarded.split(",")[-1].strip()
+    return request.META.get("REMOTE_ADDR", "unknown")
+
+
 def staff_api(methods):
     """An API view that returns 401 unless the request carries the staff PIN."""
 
     def decorator(fn):
         @wraps(fn)
         def guarded(request, *args, **kwargs):
+            bucket = f"pinmiss:{client_id(request)}"
+            if cache.get(bucket, 0) >= MAX_MISSES:
+                return error("Too many wrong PINs. Wait 10 minutes and try again.", 429)
             if not pin_ok(request.headers.get("X-Staff-Pin")):
+                cache.add(bucket, 0, LOCKOUT_SECONDS)
+                try:
+                    cache.incr(bucket)
+                except ValueError:
+                    cache.set(bucket, 1, LOCKOUT_SECONDS)
                 return error("Staff PIN required.", 401)
             return fn(request, *args, **kwargs)
 
