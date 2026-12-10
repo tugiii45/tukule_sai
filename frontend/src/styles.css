@@ -428,3 +428,19 @@ button.primary.mpesa { margin-top: 10px; }
 .chat-input { display: flex; gap: 8px; }
 .chat-input input { flex: 1; min-width: 0; }
 .chat-input .primary { flex: none; }
+
+/* Receipt details and saving */
+.printer-paper .row.each { font-size: 12px; color: #6b7a71; margin-top: -4px; }
+.receipt-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 6px 0 4px; }
+.ghost-btn { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 9px 16px; font-size: 14px; font-weight: 600; color: var(--ink); }
+.ghost-btn.on { border-color: var(--green); color: var(--green); }
+.saved-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; text-align: left; width: 100%; }
+.saved-row small { display: block; color: #5d6f66; font-size: 13px; font-weight: 400; margin-top: 2px; }
+.printer-paper.receipt-doc.static, .home-body > .printer-paper { max-width: 360px; width: 100%; margin: 0 auto; }
+@media print {
+  body * { visibility: hidden; }
+  .receipt-doc, .receipt-doc * { visibility: visible; }
+  .receipt-doc { position: absolute; left: 0; top: 0; width: 100%; clip-path: none; filter: none; }
+  .printer-feed { transform: none !important; opacity: 1 !important; animation: none !important; }
+  .printer-output { overflow: visible; }
+}

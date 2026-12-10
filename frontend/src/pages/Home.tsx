@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 
 export default function Home() {
   const [slug, setSlug] = useState('')
@@ -32,6 +32,7 @@ export default function Home() {
           </label>
           <button className="primary" type="submit">Open staff screens</button>
         </form>
+        <p className="center"><Link to="/receipts" className="link">My receipts</Link></p>
         <p className="muted small center">Guests arrive by scanning the QR code on their table.</p>
       </main>
     </div>

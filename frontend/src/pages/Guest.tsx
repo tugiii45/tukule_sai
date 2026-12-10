@@ -6,6 +6,8 @@ import type { AssistantContext, AssistantSuggestion } from '../api'
 import { kes } from '../format'
 import { useLiveData } from '../live'
 import { ReceiptPrinter, usePrinterStage } from '../ReceiptPrinter'
+import { ReceiptActions, ReceiptBody } from '../ReceiptDoc'
+import { buildReceipt } from '../receipt'
 import type { CallReason, ItemStatus, MenuItem, Order, PaymentMethod, SessionView } from '../types'
 
 type Tab = 'menu' | 'table' | 'extras'
@@ -307,7 +309,7 @@ function GuestApp({ slug, token, onLeave }: { slug: string; token: string; onLea
     )
   }
 
-  if (s.closed_at) return <Receipt s={s} onNew={onLeave} />
+  if (s.closed_at) return <Receipt s={s} slug={slug} onNew={onLeave} />
 
   const openCall = s.calls.find((c) => c.reason !== 'bill')
   const readyCount = s.orders.reduce((n, o) => n + o.items.filter((i) => i.status === 'ready').length, 0)
@@ -635,8 +637,9 @@ function ExtrasTab({ s, onCopied }: { s: SessionView; onCopied: () => void }) {
   )
 }
 
-function Receipt({ s, onNew }: { s: SessionView; onNew: () => void }) {
-  const lines = receiptLines(s.orders)
+function Receipt({ s, slug, onNew }: { s: SessionView; slug: string; onNew: () => void }) {
+  const data = useMemo(() => buildReceipt(s, slug, s.payment_method ? PAYMENT_LABEL[s.payment_method] : null), [s, slug])
+  const [note, setNote] = useState('')
   const stage = usePrinterStage()
   return (
     <div className="guest">
@@ -653,27 +656,13 @@ function Receipt({ s, onNew }: { s: SessionView; onNew: () => void }) {
           </ReceiptPrinter.Machine>
 
           <ReceiptPrinter.Output>
-            <ReceiptPrinter.Paper>
-              <h1>Asante sana!</h1>
-              <p className="muted small">
-                {s.restaurant_name}
-                {s.payment_method && ` · paid with ${PAYMENT_LABEL[s.payment_method]}`}
-              </p>
-              <hr />
-              {lines.map((l) => (
-                <div className="row" key={l.key}>
-                  <span>{l.qty}× {l.name}</span>
-                  <span>{kes(l.price * l.qty)}</span>
-                </div>
-              ))}
-              <div className="row total"><span>Total</span><span>{kes(s.total)}</span></div>
-              {s.payment?.status === 'succeeded' && s.payment.receipt && (
-                <p className="muted small">M-Pesa code: <strong className="mono">{s.payment.receipt}</strong></p>
-              )}
-              <p className="muted small">Karibu tena!</p>
+            <ReceiptPrinter.Paper className="printer-paper receipt-doc">
+              <ReceiptBody r={data} />
             </ReceiptPrinter.Paper>
           </ReceiptPrinter.Output>
         </ReceiptPrinter.Root>
+        {note && <p className="banner" role="status">{note}</p>}
+        <ReceiptActions r={data} onNote={setNote} />
         <button className="primary" onClick={onNew}>Start a new order</button>
       </main>
     </div>
