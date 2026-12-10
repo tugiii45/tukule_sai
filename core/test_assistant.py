@@ -1,3 +1,4 @@
+from django.core.cache import cache
 from django.test import TestCase, override_settings
 
 from .assistant import combos_for, parse_message
@@ -60,6 +61,7 @@ class ComboTests(TestCase):
 @override_settings(ALLOWED_HOSTS=["testserver"])
 class AssistantApiTests(TestCase):
     def setUp(self):
+        cache.clear()
         self.r = Restaurant.objects.create(slug="Demo", name="Demo")
         mk = lambda **kw: MenuItem.objects.create(restaurant=self.r, **kw)
         self.tea = mk(category="Drinks", name="Tea", price=50, meal_times="breakfast,snack")

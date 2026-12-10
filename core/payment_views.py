@@ -10,6 +10,7 @@ from rest_framework.response import Response
 
 from . import mpesa, payments
 from .models import Payment
+from .throttle import throttle
 from .views import error, load_session, serialize_session, session_total
 
 log = logging.getLogger(__name__)
@@ -17,6 +18,7 @@ ACCEPTED = {"ResultCode": 0, "ResultDesc": "Accepted"}
 
 
 @api_view(["POST"])
+@throttle("pay", 6, 300, by="token", message="Too many payment attempts. Please wait a few minutes.")
 def pay_mpesa(request, token):
     """Send the STK Push prompt. The guest sends only a phone number; the amount is always the server's bill."""
     session = load_session(token)
@@ -54,6 +56,7 @@ def pay_mpesa(request, token):
 
 
 @api_view(["POST"])
+@throttle("paycheck", 120, 60, by="token")
 def check_payment(request, token):
     """The phone polls this; if Safaricom's callback is late we ask Daraja ourselves."""
     session = load_session(token)

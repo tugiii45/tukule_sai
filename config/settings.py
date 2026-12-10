@@ -173,6 +173,12 @@ if not DEBUG:
     }
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
+    # Tell browsers to only ever use https for this site, never leak the full address to other
+    # sites (QR links carry a table key), and never guess file types.
+    SECURE_HSTS_SECONDS = 31536000
+    SECURE_REFERRER_POLICY = "same-origin"
+    SECURE_CONTENT_TYPE_NOSNIFF = True
+    X_FRAME_OPTIONS = "DENY"
     if os.environ.get("RENDER"):
         SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 

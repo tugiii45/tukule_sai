@@ -1,3 +1,4 @@
+from django.core.cache import cache
 from datetime import timedelta
 from unittest import mock
 
@@ -30,6 +31,7 @@ def callback(checkout, code=0, amount=1150, receipt="QWE123"):
 @override_settings(**CONFIG)
 class MpesaFlowTests(TestCase):
     def setUp(self):
+        cache.clear()
         self.r = Restaurant.objects.create(slug="Demo", name="Demo")
         self.table = DiningTable.objects.create(restaurant=self.r, number=1)
         self.item = MenuItem.objects.create(restaurant=self.r, category="M", name="Pilau", price=450)
@@ -163,6 +165,7 @@ class MpesaFlowTests(TestCase):
 @override_settings(**CONFIG)
 class DarajaRequestTests(TestCase):
     def setUp(self):
+        cache.clear()
         mpesa._token.update(value=None, expires=0.0)
 
     def test_stk_request_shape(self):

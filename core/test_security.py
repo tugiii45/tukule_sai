@@ -55,3 +55,45 @@ class StaffSecurityTests(TestCase):
         self.assertEqual(self.client.get("/api/session/not-a-real-token").status_code, 404)
         self.assertEqual(
             self.client.post("/api/r/Demo/tables/1/join", {"key": "wrong"}, content_type="application/json").status_code, 403)
+
+
+@override_settings(STAFF_PIN="482915", ALLOWED_HOSTS=["testserver"])
+class SpamLimitTests(TestCase):
+    def setUp(self):
+        cache.clear()
+        self.r = Restaurant.objects.create(slug="Demo", name="Demo")
+        self.table = DiningTable.objects.create(restaurant=self.r, number=1)
+        from .models import MenuItem
+        self.item = MenuItem.objects.create(restaurant=self.r, category="Mains", name="Pilau", price=450)
+
+    def join(self):
+        r = self.client.post("/api/r/Demo/tables/1/join", {"key": self.table.qr_key}, content_type="application/json")
+        self.assertEqual(r.status_code, 200)
+        return r.json()["token"]
+
+    def test_order_flood_is_stopped_then_other_tables_are_unaffected(self):
+        token = self.join()
+        body = {"nickname": "Amina", "items": [{"menu_item_id": self.item.id, "qty": 1}]}
+        codes = [self.client.post(f"/api/session/{token}/orders", body, content_type="application/json").status_code
+                 for _ in range(25)]
+        self.assertEqual(codes.count(201), 20, codes)
+        self.assertEqual(codes[-1], 429)
+        other = DiningTable.objects.create(restaurant=self.r, number=2)
+        t2 = self.client.post("/api/r/Demo/tables/2/join", {"key": other.qr_key}, content_type="application/json").json()["token"]
+        ok = self.client.post(f"/api/session/{t2}/orders", body, content_type="application/json")
+        self.assertEqual(ok.status_code, 201)
+
+    def test_waiter_call_spam_is_stopped_with_a_friendly_message(self):
+        token = self.join()
+        last = None
+        for _ in range(8):
+            last = self.client.post(f"/api/session/{token}/call", {"reason": "water"}, content_type="application/json")
+        self.assertEqual(last.status_code, 429)
+        self.assertIn("wait", last.json()["detail"].lower())
+        self.assertIn("Retry-After", last)
+
+    def test_assistant_flood_is_stopped(self):
+        codes = [self.client.post("/api/r/Demo/assistant", {"message": "lunch 500"}, content_type="application/json").status_code
+                 for _ in range(65)]
+        self.assertEqual(codes[-1], 429)
+        self.assertEqual(codes.count(200), 60)

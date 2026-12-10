@@ -15,6 +15,7 @@ from rest_framework.decorators import api_view
 from rest_framework.response import Response
 
 from .models import DiningTable, MenuItem, Order, OrderItem, Restaurant, TableSession, WaiterCall
+from .throttle import client_id
 from .views import error, session_total, serialize_session
 
 # Which status an item may move to from its current one.
@@ -36,15 +37,6 @@ def pin_ok(pin):
 # LOCKOUT_SECONDS, even if it then tries the right one. This stops anyone guessing a PIN.
 MAX_MISSES = 10
 LOCKOUT_SECONDS = 600
-
-
-def client_id(request):
-    """The caller's address. Behind Render's proxy the last X-Forwarded-For entry is the one the
-    proxy added itself, so (unlike the first) a guest cannot fake it."""
-    forwarded = request.META.get("HTTP_X_FORWARDED_FOR", "")
-    if forwarded:
-        return forwarded.split(",")[-1].strip()
-    return request.META.get("REMOTE_ADDR", "unknown")
 
 
 def staff_api(methods):

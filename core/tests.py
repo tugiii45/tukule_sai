@@ -1,3 +1,4 @@
+from django.core.cache import cache
 from django.test import TestCase, override_settings
 
 from .models import DiningTable, MenuItem, Restaurant, TableSession
@@ -14,6 +15,7 @@ MENU = [
 @override_settings(STAFF_PIN="1234", ALLOWED_HOSTS=["testserver"])
 class TukuleFlowTests(TestCase):
     def setUp(self):
+        cache.clear()
         self.r = Restaurant.objects.create(slug="Demo", name="Demo", wifi_name="Guest", wifi_password="chakula")
         for n in range(1, 8):
             DiningTable.objects.create(restaurant=self.r, number=n)

@@ -11,6 +11,8 @@ from .models import DiningTable, MenuItem, Order, OrderItem, Restaurant, TableSe
 
 CALL_REASONS = {"assistance", "water", "problem", "other"}
 
+from .throttle import throttle
+
 
 def error(message, status):
     return Response({"detail": message}, status=status)
@@ -87,6 +89,7 @@ def serialize_session(s):
 
 
 @api_view(["POST"])
+@throttle("assistant", 60, 60)
 def assistant(request, slug):
     """The 'Help me choose' chat. Needs no session: the menu is public."""
     from .assistant import reply_for
@@ -135,6 +138,7 @@ def menu(request, slug):
 
 
 @api_view(["POST"])
+@throttle("join", 120, 600)
 def join_table(request, slug, number):
     """Scanning the QR code lands here. First scan opens the table's session; later scans join it."""
     r = get_object_or_404(Restaurant, slug=slug)
@@ -160,6 +164,7 @@ def session_state(request, token):
 
 
 @api_view(["POST"])
+@throttle("order", 20, 60, by="token", message="Too many orders at once. Please wait a minute.")
 def place_order(request, token):
     session = light_session(token)
     if session.closed_at:
@@ -214,6 +219,7 @@ def open_call(session, reason):
 
 
 @api_view(["POST"])
+@throttle("call", 6, 60, by="token", message="The waiter has been called already. Please wait a moment.")
 def call_waiter(request, token):
     session = light_session(token)
     if session.closed_at:
@@ -226,6 +232,7 @@ def call_waiter(request, token):
 
 
 @api_view(["POST"])
+@throttle("bill", 6, 60, by="token", message="The bill was already requested. Please wait a moment.")
 def request_bill(request, token):
     session = light_session(token)
     if session.closed_at:
