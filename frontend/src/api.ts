@@ -53,9 +53,24 @@ export interface OrderLine {
   note?: string
 }
 
+export type AssistantContext = Record<string, unknown>
+export interface AssistantSuggestion {
+  label: string
+  total: number
+  items: { menu_item_id: number; name: string; emoji: string; price: number; qty: number }[]
+}
+export interface AssistantReply {
+  reply: string
+  quick_replies: string[]
+  context: AssistantContext
+  suggestions: AssistantSuggestion[]
+}
+
 export const api = {
   menu: (slug: string) =>
     request<{ restaurant: { name: string; slug: string }; items: MenuItem[] }>('GET', `/api/r/${slug}/menu`),
+  assistant: (slug: string, message: string, context: AssistantContext) =>
+    request<AssistantReply>('POST', `/api/r/${slug}/assistant`, { message, context }),
   join: (slug: string, number: number, key: string) =>
     request<{ token: string; table_number: number; restaurant_name: string }>(
       'POST', `/api/r/${slug}/tables/${number}/join`, { key },

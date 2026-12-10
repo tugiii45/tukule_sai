@@ -404,3 +404,27 @@ button.primary.mpesa { margin-top: 10px; }
 @media (prefers-reduced-motion: reduce) {
   .printer-feed, .printer-icon, .printer-status-text { animation: none !important; }
 }
+
+/* Help me choose */
+.help-me {
+  display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; margin-bottom: 12px;
+  background: var(--card); border: 1px dashed var(--green); border-radius: 16px; padding: 12px 14px; color: var(--ink);
+}
+.help-me > span:first-child { font-size: 26px; }
+.help-me strong { display: block; font-size: 15px; }
+.help-me small { color: var(--muted, #5d6f66); font-size: 13px; }
+.chat { display: grid; gap: 10px; }
+.chat-log { display: grid; gap: 8px; max-height: 50vh; overflow-y: auto; padding: 4px 2px; }
+.bubble { max-width: 88%; padding: 10px 13px; border-radius: 16px; font-size: 15px; line-height: 1.4; }
+.bubble p { margin: 0; }
+.bubble.bot { background: #fff; border: 1px solid var(--line); border-bottom-left-radius: 4px; justify-self: start; }
+.bubble.me { background: var(--green); color: #fff; border-bottom-right-radius: 4px; justify-self: end; }
+.idea { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 8px; display: grid; gap: 8px; }
+.idea ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.idea li { display: flex; justify-content: space-between; gap: 10px; font-size: 14px; }
+.idea li span:last-child { font-variant-numeric: tabular-nums; color: #5d6f66; }
+.add.wide { width: 100%; }
+.chips.quick { flex-wrap: nowrap; }
+.chat-input { display: flex; gap: 8px; }
+.chat-input input { flex: 1; min-width: 0; }
+.chat-input .primary { flex: none; }

@@ -10,8 +10,8 @@ admin.site.register(models.WaiterCall)
 
 @admin.register(models.MenuItem)
 class MenuItemAdmin(admin.ModelAdmin):
-    list_display = ("name", "category", "price", "station", "available")
-    list_editable = ("price", "available")
+    list_display = ("name", "category", "price", "station", "meal_times", "available")
+    list_editable = ("price", "meal_times", "available")
     list_filter = ("restaurant", "category", "station")
 
 

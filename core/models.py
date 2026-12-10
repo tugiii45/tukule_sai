@@ -53,6 +53,17 @@ class MenuItem(models.Model):
     emoji = models.CharField(max_length=8, blank=True, default="🍽️")
     station = models.CharField(max_length=20, choices=Station.choices, default=Station.KITCHEN)
     available = models.BooleanField(default=True)
+    meal_times = models.CharField(
+        max_length=60, blank=True,
+        help_text="For the 'Help me choose' assistant. Any of breakfast, lunch, supper, snack, "
+                  "separated by commas, for example: breakfast,snack. Leave blank for any time.",
+    )
+
+    MEAL_TIMES = ("breakfast", "lunch", "supper", "snack")
+
+    def meals(self):
+        """The meal times this dish suits. Empty means any time."""
+        return {m.strip().lower() for m in self.meal_times.split(",") if m.strip().lower() in self.MEAL_TIMES}
 
     def __str__(self):
         return self.name

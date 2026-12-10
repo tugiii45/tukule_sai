@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { useParams, useSearchParams } from 'react-router-dom'
 import { api } from '../api'
+import type { AssistantContext, AssistantSuggestion } from '../api'
 import { kes } from '../format'
 import { useLiveData } from '../live'
 import { ReceiptPrinter, usePrinterStage } from '../ReceiptPrinter'
@@ -61,6 +62,76 @@ function Sheet({ title, onClose, children }: { title: string; onClose: () => voi
         </div>
         {children}
       </div>
+    </div>
+  )
+}
+
+type ChatMsg = { from: 'bot' | 'me'; text: string; suggestions?: AssistantSuggestion[] }
+
+function HelpChat({ slug, onAdd }: { slug: string; onAdd: (lines: AssistantSuggestion['items']) => void }) {
+  const [msgs, setMsgs] = useState<ChatMsg[]>([
+    { from: 'bot', text: 'Karibu! Tell me the meal and your budget, for example: lunch, 800 bob for 3 of us.' },
+  ])
+  const [chips, setChips] = useState<string[]>(['Breakfast', 'Lunch', 'Supper', 'Snack'])
+  const [ctx, setCtx] = useState<AssistantContext>({})
+  const [text, setText] = useState('')
+  const [busy, setBusy] = useState(false)
+  const endRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => { endRef.current?.scrollIntoView({ block: 'end' }) }, [msgs, busy])
+
+  const send = async (message: string) => {
+    const m = message.trim()
+    if (!m || busy) return
+    setText('')
+    setChips([])
+    setMsgs((x) => [...x, { from: 'me', text: m }])
+    setBusy(true)
+    try {
+      const r = await api.assistant(slug, m, ctx)
+      setCtx(r.context)
+      setChips(r.quick_replies)
+      setMsgs((x) => [...x, { from: 'bot', text: r.reply, suggestions: r.suggestions }])
+    } catch (e) {
+      setMsgs((x) => [...x, { from: 'bot', text: (e as Error).message || 'Something went wrong. Please try again.' }])
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="chat">
+      <div className="chat-log" aria-live="polite">
+        {msgs.map((m, n) => (
+          <div key={n} className={`bubble ${m.from}`}>
+            <p>{m.text}</p>
+            {m.suggestions?.map((s) => (
+              <div key={s.label} className="idea">
+                <ul>
+                  {s.items.map((i) => (
+                    <li key={i.menu_item_id}>
+                      <span>{i.emoji} {i.qty > 1 ? `${i.qty} × ` : ''}{i.name}</span>
+                      <span>{kes(i.price * i.qty)}</span>
+                    </li>
+                  ))}
+                </ul>
+                <button className="add wide" onClick={() => onAdd(s.items)}>Add all · {kes(s.total)}</button>
+              </div>
+            ))}
+          </div>
+        ))}
+        {busy && <div className="bubble bot"><p className="muted">Thinking…</p></div>}
+        <div ref={endRef} />
+      </div>
+      {chips.length > 0 && (
+        <div className="chips quick">
+          {chips.map((c) => <button key={c} className="chip" onClick={() => send(c)}>{c}</button>)}
+        </div>
+      )}
+      <form className="chat-input" onSubmit={(e) => { e.preventDefault(); void send(text) }}>
+        <input value={text} onChange={(e) => setText(e.target.value)} placeholder="e.g. supper, 1,500 for 2" maxLength={300} aria-label="Your message" />
+        <button className="primary sm" type="submit" disabled={busy || !text.trim()}>Send</button>
+      </form>
     </div>
   )
 }
@@ -129,7 +200,7 @@ function GuestApp({ slug, token, onLeave }: { slug: string; token: string; onLea
   const menu = useLiveData(() => api.menu(slug), slug, 15000)
   const [tab, setTab] = useState<Tab>('menu')
   const [cart, setCart] = useState<Cart>({})
-  const [sheet, setSheet] = useState<null | 'cart' | 'call' | 'pay'>(null)
+  const [sheet, setSheet] = useState<null | 'cart' | 'call' | 'pay' | 'help'>(null)
   const [toast, setToast] = useState<string | null>(null)
   const [nick, setNick] = useState(() => localStorage.getItem('tukule.nick') ?? '')
   const [cartError, setCartError] = useState<string | null>(null)
@@ -255,7 +326,7 @@ function GuestApp({ slug, token, onLeave }: { slug: string; token: string; onLea
       {!session.online && <div className="offline">No connection. Reconnecting…</div>}
 
       <main className="g-main">
-        {tab === 'menu' && <MenuTab items={items} cart={cart} setQty={setQty} />}
+        {tab === 'menu' && <MenuTab items={items} cart={cart} setQty={setQty} onHelp={() => setSheet('help')} />}
         {tab === 'table' && <TableTab s={s} onBill={requestBill} onPay={() => setSheet('pay')} busy={busy} />}
         {tab === 'extras' && <ExtrasTab s={s} onCopied={() => flash('Password copied')} />}
       </main>
@@ -321,6 +392,23 @@ function GuestApp({ slug, token, onLeave }: { slug: string; token: string; onLea
         />
       )}
 
+      {sheet === 'help' && (
+        <Sheet title="Help me choose" onClose={() => setSheet(null)}>
+          <HelpChat
+            slug={slug}
+            onAdd={(lines) => {
+              setCart((c) => {
+                const next = { ...c }
+                for (const l of lines) next[l.menu_item_id] = { qty: Math.min(20, (next[l.menu_item_id]?.qty ?? 0) + l.qty), note: next[l.menu_item_id]?.note ?? '' }
+                return next
+              })
+              setSheet(null)
+              flash('Added to your order. Check it, then send.')
+            }}
+          />
+        </Sheet>
+      )}
+
       {sheet === 'call' && (
         <Sheet title="How can we help?" onClose={() => setSheet(null)}>
           <div className="call-grid">
@@ -341,7 +429,7 @@ function GuestApp({ slug, token, onLeave }: { slug: string; token: string; onLea
 
 // ---------- tabs ----------
 
-function MenuTab({ items, cart, setQty }: { items: MenuItem[] | undefined; cart: Cart; setQty: (id: number, qty: number) => void }) {
+function MenuTab({ items, cart, setQty, onHelp }: { items: MenuItem[] | undefined; cart: Cart; setQty: (id: number, qty: number) => void; onHelp: () => void }) {
   const [category, setCategory] = useState('All')
   if (!items) return <p className="muted center">Loading the menu…</p>
   if (items.length === 0) return <p className="muted center">The menu is empty. Please ask your waiter.</p>
@@ -351,6 +439,10 @@ function MenuTab({ items, cart, setQty }: { items: MenuItem[] | undefined; cart:
 
   return (
     <>
+      <button className="help-me" onClick={onHelp}>
+        <span aria-hidden="true">💬</span>
+        <span><strong>Not sure what to eat?</strong><small>Tell us your budget and we'll suggest dishes.</small></span>
+      </button>
       <div className="chips">
         {categories.map((c) => (
           <button key={c} className={`chip ${c === category ? 'on' : ''}`} onClick={() => setCategory(c)}>

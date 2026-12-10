@@ -10,6 +10,7 @@ urlpatterns = [
     path("session/<str:token>/orders", views.place_order),
     path("session/<str:token>/call", views.call_waiter),
     path("session/<str:token>/bill", views.request_bill),
+    path("r/<slug:slug>/assistant", views.assistant),
     path("session/<str:token>/pay/mpesa", payment_views.pay_mpesa),
     path("session/<str:token>/pay/mpesa/check", payment_views.check_payment),
     path("mpesa/callback/<str:secret>", payment_views.mpesa_callback),

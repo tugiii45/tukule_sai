@@ -86,6 +86,30 @@ def serialize_session(s):
     }
 
 
+@api_view(["POST"])
+def assistant(request, slug):
+    """The 'Help me choose' chat. Needs no session: the menu is public."""
+    from .assistant import reply_for
+
+    restaurant = get_object_or_404(Restaurant, slug=slug)
+    message = str(request.data.get("message", "")).strip()[:300]
+    if not message:
+        return error("Say what you feel like eating.", 422)
+    context = request.data.get("context")
+    context = context if isinstance(context, dict) else {}
+    safe = {}
+    for key in ("budget", "people", "page"):
+        value = context.get(key)
+        if isinstance(value, int) and not isinstance(value, bool) and 0 <= value <= 100000:
+            safe[key] = value
+    if context.get("meal") in MenuItem.MEAL_TIMES:
+        safe["meal"] = context["meal"]
+    if isinstance(context.get("per_person"), bool):
+        safe["per_person"] = context["per_person"]
+    items = list(MenuItem.objects.filter(restaurant=restaurant, available=True))
+    return Response(reply_for(items, message, safe))
+
+
 @api_view(["GET"])
 def health(request):
     from . import mpesa
